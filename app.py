@@ -11,9 +11,21 @@ from model import CLASS_NAMES, MODELS, checkpoint_path, count_params, load_model
 ALLOWED_TYPES = ["png", "jpg", "jpeg"]
 DEVICE = "cuda" if torch.cuda.is_available() else "cpu"
 BATCH_SIZE = 16          # jumlah citra per forward pass
-GALLERY_COLS = 4
+GALLERY_COLS = 6
+THUMB_PX = 150           # lebar tetap thumbnail pratinjau dan galeri (piksel)
+DETAIL_PX = 320          # lebar tetap citra pada bagian detail (piksel)
+MAX_PAGE_PX = 1200       # lebar maksimum isi halaman
 
 st.set_page_config(page_title="Klasifikasi X-ray Dada", layout="wide")
+# Batasi lebar isi halaman agar tata letak tidak ikut melebar saat browser di-zoom out
+st.markdown(
+    f"""<style>
+    .block-container, [data-testid="stMainBlockContainer"] {{
+        max-width: {MAX_PAGE_PX}px; margin-left: auto; margin-right: auto;
+    }}
+    </style>""",
+    unsafe_allow_html=True,
+)
 
 
 def fmt_int(n):
@@ -129,7 +141,7 @@ if not result or result["batch_id"] != batch_id or result["model"] != model_name
         cols = st.columns(GALLERY_COLS)
         for i, (img, name) in enumerate(zip(images, names)):
             with cols[i % GALLERY_COLS]:
-                st.image(to_rgb(img), caption=name, width="stretch")
+                st.image(to_rgb(img), caption=name, width=THUMB_PX)
     st.stop()
 
 probs = result["probs"]
@@ -167,17 +179,17 @@ with st.expander("Galeri hasil", expanded=len(images) <= 8):
     cols = st.columns(GALLERY_COLS)
     for i, (img, name) in enumerate(zip(images, names)):
         with cols[i % GALLERY_COLS]:
-            st.image(to_rgb(img), width="stretch")
+            st.image(to_rgb(img), width=THUMB_PX)
             st.markdown(f"**{CLASS_NAMES[tops[i]]}** ({fmt_pct(probs[i, tops[i]] * 100)})")
             st.caption(name)
 
 # ---------------- detail per citra ----------------
 st.subheader("Detail per citra")
 pick = st.selectbox("Pilih citra", range(len(names)), format_func=lambda i: f"{i + 1}. {names[i]}")
-left, right = st.columns([1, 1], gap="large")
+left, right = st.columns([2, 3], gap="large")
 with left:
     img = images[pick]
-    st.image(to_rgb(img), width="stretch")
+    st.image(to_rgb(img), width=DETAIL_PX)
     kb = f"{sizes[pick] / 1024:.1f}".replace(".", ",")
     st.caption(f"{names[pick]} | {img.size[0]}×{img.size[1]} piksel | {kb} KB")
 with right:
