@@ -212,7 +212,23 @@ def to_rgb(img):
     return img.convert("RGB")
 
 
-@torch.no_grad()
+@torch.inference_mode()
 def predict(model, img, device="cpu"):
     x = PREPROCESS(to_rgb(img)).unsqueeze(0).to(device)
     return torch.softmax(model(x), dim=1)[0].cpu().numpy()
+
+
+@torch.inference_mode()
+def predict_batch(model, imgs, device="cpu", batch_size=16):
+    """Klasifikasi banyak citra sekaligus.
+
+    Citra diproses per batch (bukan satu per satu), sehingga satu kali forward pass menghitung
+    beberapa citra. Pra-pemrosesan sama persis dengan predict(), dan model dalam mode eval tidak
+    punya lapisan yang bergantung pada isi batch (LayerNorm dihitung per token), jadi hasilnya
+    sama dengan klasifikasi satu per satu.
+    """
+    out = []
+    for i in range(0, len(imgs), batch_size):
+        x = torch.stack([PREPROCESS(to_rgb(img)) for img in imgs[i:i + batch_size]]).to(device)
+        out.append(torch.softmax(model(x), dim=1).cpu().numpy())
+    return np.concatenate(out, axis=0) if out else np.zeros((0, len(CLASS_NAMES)), dtype=np.float32)
